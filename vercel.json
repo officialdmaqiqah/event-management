@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron/remind-h1-agenda",
-      "schedule": "0 0 * * *"
+      "schedule": "0 23 * * *"
     }
   ]
 }

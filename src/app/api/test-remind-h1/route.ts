@@ -12,17 +12,26 @@ export async function GET(req: Request) {
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     const supabase = createClient(supabaseUrl, supabaseKey)
 
-    // Calculate tomorrow's start and end date bounds in Asia/Jakarta timezone
-    const nowWibStr = new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' })
-    const todayWib = new Date(nowWibStr)
-    
-    // Start of tomorrow (00:00:00 WIB)
-    const tomorrowWibStart = new Date(todayWib.getFullYear(), todayWib.getMonth(), todayWib.getDate() + 1, 0, 0, 0)
-    // End of tomorrow (23:59:59 WIB)
-    const tomorrowWibEnd = new Date(todayWib.getFullYear(), todayWib.getMonth(), todayWib.getDate() + 1, 23, 59, 59)
+    // Calculate tomorrow's start and end date bounds in Asia/Jakarta timezone (UTC+7)
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric'
+    }).formatToParts(new Date())
 
-    const tomorrowStartISO = tomorrowWibStart.toISOString()
-    const tomorrowEndISO = tomorrowWibEnd.toISOString()
+    const year = parseInt(parts.find(p => p.type === 'year')!.value)
+    const month = parseInt(parts.find(p => p.type === 'month')!.value)
+    const day = parseInt(parts.find(p => p.type === 'day')!.value)
+
+    // Tomorrow in Jakarta calendar (UTC+7)
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1))
+    const tYear = tomorrow.getUTCFullYear()
+    const tMonth = String(tomorrow.getUTCMonth() + 1).padStart(2, '0')
+    const tDay = String(tomorrow.getUTCDate()).padStart(2, '0')
+
+    const tomorrowStartISO = new Date(`${tYear}-${tMonth}-${tDay}T00:00:00+07:00`).toISOString()
+    const tomorrowEndISO = new Date(`${tYear}-${tMonth}-${tDay}T23:59:59.999+07:00`).toISOString()
 
     // 1. Fetch approved pengajuan starting tomorrow
     let query = supabase
@@ -33,9 +42,10 @@ export async function GET(req: Request) {
     if (!force) {
       query = query.gte('tanggal_mulai', tomorrowStartISO).lte('tanggal_mulai', tomorrowEndISO)
     } else {
-      // If force=true, pick upcoming approved events (next 7 days)
-      const sevenDaysLater = new Date(todayWib.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
-      query = query.gte('tanggal_mulai', todayWib.toISOString()).lte('tanggal_mulai', sevenDaysLater)
+      // If force=true, pick upcoming approved events (next 30 days)
+      const nowISO = new Date().toISOString()
+      const thirtyDaysLater = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      query = query.gte('tanggal_mulai', nowISO).lte('tanggal_mulai', thirtyDaysLater)
     }
 
     const { data: approvedPengajuan, error: fetchError } = await query
@@ -51,9 +61,11 @@ export async function GET(req: Request) {
     // 2. Filter OUT routine MAKT events
     const targetEvents = approvedPengajuan.filter(ev => {
       const isRutinNum = ev.nomor_pengajuan?.toUpperCase().startsWith('RUTIN-')
-      const isRutinDaily = ev.is_multi_day_daily === true
       const isRutinTujuan = ev.tujuan_peminjaman?.toLowerCase().includes('kajian rutin')
-      return !isRutinNum && !isRutinDaily && !isRutinTujuan
+      const isRutinDesc = ev.deskripsi_kegiatan?.toLowerCase().includes('kajian rutin terjadwal otomatis')
+      const isDkmPemohon = ev.nama_pemohon?.trim().toUpperCase() === 'DKM MAKT'
+      const isDkmLembaga = ev.nama_lembaga?.trim().toUpperCase() === 'DKM MAKT'
+      return !isRutinNum && !isRutinTujuan && !isRutinDesc && !isDkmPemohon && !isDkmLembaga
     })
 
     if (targetEvents.length === 0) {
@@ -95,43 +107,39 @@ export async function GET(req: Request) {
       }
     }
 
-    // 5. Build message
+    // 5. Build concise message
+    const tomorrowDateObj = new Date(`${tYear}-${tMonth}-${tDay}T12:00:00+07:00`)
     const formattedDateStr = new Intl.DateTimeFormat('id-ID', {
-      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta'
-    }).format(tomorrowWibStart)
+      weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta'
+    }).format(tomorrowDateObj)
 
-    let messageBody = `🔔 *PENGINGAT H-1 AGENDA KEGIATAN MAKT* 🔔\n`
+    let messageBody = `🔔 *PENGINGAT AGENDA BESOK (H-1)*\n`
     messageBody += `*Masjid Agung Kubah Timah*\n\n`
-    messageBody += `Assalamu'alaikum Wr. Wb.\n`
-    messageBody += `Yth. *${managerName}* (Manajer Operasional MAKT),\n\n`
-    messageBody += `Mengingatkan bahwa **ESOK HARI** (*${formattedDateStr}*), terdapat ${unremindedEvents.length} agenda kegiatan dari pemohon yang disetujui di sistem:\n\n`
+    messageBody += `Yth. *${managerName}*,\n`
+    messageBody += `Berikut agenda kegiatan non-rutin untuk esok hari (*${formattedDateStr}*):\n\n`
 
     unremindedEvents.forEach((ev, idx) => {
       let timeStr = '-'
       try {
         const start = new Date(ev.tanggal_mulai)
         const end = new Date(ev.tanggal_selesai)
-        const startT = `${start.getHours().toString().padStart(2, '0')}:${start.getMinutes().toString().padStart(2, '0')}`
-        const endT = `${end.getHours().toString().padStart(2, '0')}:${end.getMinutes().toString().padStart(2, '0')}`
+        const startT = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(start).replace('.', ':')
+        const endT = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(end).replace('.', ':')
         timeStr = `${startT} - ${endT} WIB`
       } catch (e) {}
 
       const lokasi = Array.isArray(ev.area_fasilitas) ? ev.area_fasilitas.join(', ') : (ev.area_fasilitas || 'Masjid Agung Kubah Timah')
+      const pemohon = ev.whatsapp ? `${ev.nama_pemohon || '-'}${ev.nama_lembaga ? ` (${ev.nama_lembaga})` : ''} (${ev.whatsapp})` : `${ev.nama_pemohon || '-'}${ev.nama_lembaga ? ` (${ev.nama_lembaga})` : ''}`
 
       messageBody += `📌 *${idx + 1}. ${ev.nama_event}*\n`
-      messageBody += `• *Pemohon:* ${ev.nama_pemohon || '-'}${ev.nama_lembaga ? ` (${ev.nama_lembaga})` : ''}\n`
-      messageBody += `• *Jenis Event:* ${ev.jenis_event || '-'}\n`
       messageBody += `• *Waktu:* ${timeStr}\n`
       messageBody += `• *Lokasi:* ${lokasi}\n`
-      if (ev.nama_ustadz) messageBody += `• *Narasumber/Ustadz:* Ust. ${ev.nama_ustadz}\n`
-      if (ev.estimasi_peserta) messageBody += `• *Est. Peserta:* ${ev.estimasi_peserta} orang\n`
-      if (ev.whatsapp) messageBody += `• *Kontak Pemohon:* ${ev.whatsapp}\n`
-      messageBody += `\n`
+      messageBody += `• *Pemohon:* ${pemohon}\n\n`
     })
 
-    messageBody += `Mohon kesiapan sarana, prasarana, serta koordinasi tim operasional lapangan.\n\n`
-    messageBody += `Detail selengkapnya dapat dilihat di:\nhttps://event.kubahtimah.com/admin/kalender\n\n`
-    messageBody += `Terima kasih.\n---\n*Sistem Event MAKT*`
+    messageBody += `Detail teknis & kebutuhan lengkap silakan cek di:\n`
+    messageBody += `👉 https://event.kubahtimah.com/admin/kalender\n\n`
+    messageBody += `_Sistem Event MAKT_`
 
     // 6. Send WA
     const waResult = await sendWhatsAppNotification({
