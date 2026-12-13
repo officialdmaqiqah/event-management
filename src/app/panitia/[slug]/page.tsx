@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -23,7 +23,8 @@ function maskWhatsapp(wa: string) {
   return wa
 }
 
-export default function GuestDashboardPage({ params }: { params: { slug: string } }) {
+export default function GuestDashboardPage({ params: paramsPromise }: { params: Promise<{ slug: string }> }) {
+  const params = use(paramsPromise)
   const supabase = createClient()
   const [event, setEvent] = useState<any>(null)
   const [participants, setParticipants] = useState<any[]>([])

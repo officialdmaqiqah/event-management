@@ -2,12 +2,14 @@ import { createClient } from "@/lib/supabase/server"
 import { Metadata } from "next"
 
 export async function generateMetadata({ 
-  params,
-  searchParams
-}: { 
-  params: { slug: string }
-  searchParams?: { v?: string }
+  params: paramsPromise,
+  searchParams: searchParamsPromise
+}: {
+  params: Promise<{ slug: string }>
+  searchParams?: Promise<{ v?: string }>
 }): Promise<Metadata> {
+  const params = await paramsPromise
+  const searchParams = await searchParamsPromise
   const supabase = createClient()
   const { data: event } = await supabase
     .from('events')

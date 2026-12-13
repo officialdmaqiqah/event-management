@@ -3,10 +3,11 @@ import { Metadata } from "next"
 import CalendarClient from "./CalendarClient"
 
 export async function generateMetadata({ 
-  searchParams 
-}: { 
-  searchParams: { event?: string; v?: string } 
+  searchParams: searchParamsPromise
+}: {
+  searchParams: Promise<{ event?: string; v?: string }>
 }): Promise<Metadata> {
+  const searchParams = await searchParamsPromise
   const eventId = searchParams.event
 
   if (!eventId) {

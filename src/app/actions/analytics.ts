@@ -8,7 +8,7 @@ import { requireStaff } from '@/lib/auth-guard'
 export async function trackAnalyticsEvent(eventType: string, path: string, metadata: any = {}) {
   try {
     const supabase = createAdminClient()
-    const headersList = headers()
+    const headersList = await headers()
     
     // Dapatkan IP pengunjung
     const forwardedFor = headersList.get('x-forwarded-for')
