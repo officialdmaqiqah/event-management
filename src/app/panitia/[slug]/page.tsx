@@ -17,6 +17,7 @@ import NotulenTab from "@/app/admin/(protected)/pengajuan/[id]/NotulenTab"
 import DokumentasiTab from "@/app/admin/(protected)/pengajuan/[id]/DokumentasiTab"
 import LaporanTab from "@/app/admin/(protected)/pengajuan/[id]/LaporanTab"
 import { guestAddParticipantAction, checkInParticipantAction } from "@/app/actions/panitiaActions"
+import { getPanitiaParticipantsAction } from "@/app/actions/publicParticipants"
 
 function maskWhatsapp(wa: string) {
   if (!wa) return "-"
@@ -72,23 +73,11 @@ export default function GuestDashboardPage({ params: paramsPromise }: { params: 
   useEffect(() => {
     if (!event?.id) return;
     
-    // Subscribe to real-time changes on participants table
-    const subscription = supabase
-      .channel('participants_changes')
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'participants',
-        filter: `event_id=eq.${event.id}` 
-      }, (payload) => {
-        // Refresh data when there's an update (someone registered or checked in)
-        fetchData()
-      })
-      .subscribe()
+    // Tabel participants tidak bisa dibaca anon (RLS), jadi realtime tidak
+    // mengirim event ke halaman publik ini. Refresh berkala sebagai gantinya.
+    const interval = setInterval(() => fetchData(), 15000)
 
-    return () => {
-      supabase.removeChannel(subscription)
-    }
+    return () => clearInterval(interval)
   }, [event?.id])
 
   const fetchData = async () => {
@@ -105,15 +94,8 @@ export default function GuestDashboardPage({ params: paramsPromise }: { params: 
 
     setEvent(eventData)
 
-    const { data: participantsData } = await supabase
-      .from('participants')
-      .select('*')
-      .eq('event_id', eventData.id)
-      .order('created_at', { ascending: false })
-
-    if (participantsData) {
-      setParticipants(participantsData)
-    }
+    const participantsData = await getPanitiaParticipantsAction(params.slug)
+    setParticipants(participantsData)
 
     setLoading(false)
   }
