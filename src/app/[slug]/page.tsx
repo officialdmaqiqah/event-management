@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { format } from "date-fns"
 import { MapPin, Calendar, Clock, CheckCircle2, Users, Phone, Navigation } from "lucide-react"
+import { getParticipantCountAction, checkWhatsappRegisteredAction } from "@/app/actions/publicParticipants"
 
 // Fungsi hitung jarak Haversine (dalam meter)
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -62,10 +63,7 @@ export default function RegistrationPage({ params: paramsPromise }: { params: Pr
     }
 
     // Hitung jumlah pendaftar saat ini
-    const { count } = await supabase
-      .from('participants')
-      .select('*', { count: 'exact', head: true })
-      .eq('event_id', (eventData as any).id)
+    const count = await getParticipantCountAction((eventData as any).id)
 
     setEvent({ ...eventData, current_participants: count || 0 })
     setLoading(false)
@@ -143,22 +141,15 @@ export default function RegistrationPage({ params: paramsPromise }: { params: Pr
     setFormData(prev => ({ ...prev, full_name: formattedName, whatsapp: formattedWA }))
 
     // Cek duplikasi nomor WhatsApp untuk event ini menggunakan nomor yang sudah di-format
-    const { data: existingParticipant, error: checkError } = await supabase
-      .from('participants')
-      .select('id')
-      .eq('event_id', event.id)
-      .eq('whatsapp', formattedWA)
-      .maybeSingle()
-      
-    console.log("Check duplicate WA:", existingParticipant, checkError)
+    const waCheck = await checkWhatsappRegisteredAction(event.id, formattedWA)
 
-    if (checkError) {
+    if (waCheck.error) {
       setError("Nomor WA ini sudah terdaftar")
       setSubmitting(false)
       return
     }
 
-    if (existingParticipant) {
+    if (waCheck.registered) {
       setError("Nomor WA ini sudah terdaftar")
       setSubmitting(false)
       return

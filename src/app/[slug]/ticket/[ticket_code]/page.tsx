@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { format } from "date-fns"
 import QRCode from "react-qr-code"
 import { MapPin, Navigation, Calendar, CheckCircle2 } from "lucide-react"
+import { getTicketAction, selfCheckInByTicketAction } from "@/app/actions/publicParticipants"
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371e3; 
@@ -47,14 +48,9 @@ export default function TicketPage({ params: paramsPromise }: { params: Promise<
       return
     }
 
-    const { data: participantData, error: partError } = await supabase
-      .from('participants')
-      .select('*')
-      .eq('event_id', eventData.id)
-      .eq('ticket_code', params.ticket_code)
-      .single()
+    const participantData = await getTicketAction(eventData.id, params.ticket_code)
 
-    if (partError || !participantData) {
+    if (!participantData) {
       setLoading(false)
       return
     }
@@ -103,16 +99,10 @@ export default function TicketPage({ params: paramsPromise }: { params: Promise<
           setCheckingIn(false)
         } else {
           // Success
-          const { error: updateError } = await supabase
-            .from('participants')
-            .update({ 
-              status: 'attended', 
-              checked_in_at: new Date().toISOString() 
-            })
-            .eq('id', data.participant.id)
+          const res = await selfCheckInByTicketAction(data.event.id, data.participant.ticket_code)
 
-          if (updateError) {
-            setError(updateError.message)
+          if (res.error) {
+            setError(res.error)
           } else {
             // Update local state
             setData({

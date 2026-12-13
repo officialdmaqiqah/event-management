@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { format } from "date-fns"
 import { MapPin, Calendar, Clock, CheckCircle2, Users, Phone, Navigation } from "lucide-react"
+import { checkWhatsappRegisteredAction, markAttendedByWhatsappAction } from "@/app/actions/publicParticipants"
 
 // Fungsi hitung jarak Haversine (dalam meter)
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
@@ -141,38 +142,27 @@ export default function DirectAbsenPage({ params: paramsPromise }: { params: Pro
     }
 
     // 2. Cek Partisipan Existing
-    const { data: existingParticipant, error: checkError } = await supabase
-      .from('participants')
-      .select('id, status')
-      .eq('event_id', event.id)
-      .eq('whatsapp', formattedWA)
-      .maybeSingle()
+    const waCheck = await checkWhatsappRegisteredAction(event.id, formattedWA)
       
-    if (checkError) {
+    if (waCheck.error) {
       setError("Terjadi kesalahan saat mengecek data pendaftaran.")
       setSubmitting(false)
       return
     }
 
-    if (existingParticipant && existingParticipant.status === 'attended') {
+    if (waCheck.registered && waCheck.attended) {
       setError("Anda sudah melakukan absen sebelumnya")
       setSubmitting(false)
       return
     }
 
     const processFinalCheckin = async (lat: number, lng: number) => {
-      if (existingParticipant) {
-        // Jika sudah daftar tapi belum absen, update statusnya jadi attended
-        const { error: updateError } = await supabase
-          .from('participants')
-          .update({ 
-            status: 'attended', 
-            checked_in_at: new Date().toISOString() 
-          })
-          .eq('id', existingParticipant.id)
+      if (waCheck.registered) {
+        // Jika sudah daftar tapi belum absen, update statusnya jadi attended (lewat server)
+        const res = await markAttendedByWhatsappAction(event.id, formattedWA)
           
-        if (updateError) {
-          setError(updateError.message)
+        if (res.error) {
+          setError(res.error)
         } else {
           setSuccessDirect(true)
         }

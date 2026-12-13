@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import Link from "next/link"
 import { Scanner } from '@yudiel/react-qr-scanner'
 import { Camera, Search, UserCheck, CheckCircle2, ArrowLeft } from "lucide-react"
+import { getPanitiaParticipantsAction, panitiaCheckInAction } from "@/app/actions/publicParticipants"
 
 function maskWhatsapp(wa: string) {
   if (!wa) return "-"
@@ -38,13 +39,8 @@ export default function GuestScannerPage({ params: paramsPromise }: { params: Pr
     if (eventData) setEvent(eventData)
 
     if (!eventError && eventData) {
-      const { data: participantsData } = await supabase
-        .from('participants')
-        .select('*')
-        .eq('event_id', eventData.id)
-        .order('created_at', { ascending: false })
-        
-      if (participantsData) setParticipants(participantsData)
+      const participantsData = await getPanitiaParticipantsAction(params.slug)
+      setParticipants(participantsData)
     }
 
     setLoading(false)
@@ -58,16 +54,10 @@ export default function GuestScannerPage({ params: paramsPromise }: { params: Pr
   const handleCheckin = async (participantId: string, currentStatus: string) => {
     if (currentStatus === 'attended') return
 
-    const { error } = await supabase
-      .from('participants')
-      .update({ 
-        status: 'attended',
-        checked_in_at: new Date().toISOString()
-      })
-      .eq('id', participantId)
+    const res = await panitiaCheckInAction(params.slug, participantId)
 
-    if (error) {
-      setMessage({ text: 'Gagal check-in: ' + error.message, type: 'error' })
+    if (res.error) {
+      setMessage({ text: 'Gagal check-in: ' + res.error, type: 'error' })
     } else {
       const p = participants.find(p => p.id === participantId)
       setMessage({ text: `Berhasil check-in: ${p?.full_name}`, type: 'success' })
