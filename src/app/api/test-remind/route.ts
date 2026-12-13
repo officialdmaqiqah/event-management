@@ -1,9 +1,15 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { isCronAuthorized, requireStaff } from '@/lib/auth-guard'
 
 // We need service_role to bypass RLS in cron jobs
 export async function GET(req: Request) {
   try {
+    if (!isCronAuthorized(req)) {
+      try { await requireStaff() } catch {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+    }
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY! // Use service role for cron
     const supabase = createClient(supabaseUrl, supabaseKey)
@@ -130,7 +136,7 @@ export async function GET(req: Request) {
         debugLogs.push(`Sending WA summary to ${group.whatsapp} with ${group.events.length} events`)
         const waRes = await fetch(`${baseUrl}/api/send-wa`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CRON_SECRET}` },
           body: JSON.stringify(payload)
         })
         

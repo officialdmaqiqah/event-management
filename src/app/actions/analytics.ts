@@ -3,6 +3,7 @@
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { headers } from 'next/headers'
 import crypto from 'crypto'
+import { requireStaff } from '@/lib/auth-guard'
 
 export async function trackAnalyticsEvent(eventType: string, path: string, metadata: any = {}) {
   try {
@@ -42,6 +43,7 @@ export async function trackAnalyticsEvent(eventType: string, path: string, metad
 
 export async function getAnalyticsSummary() {
   try {
+    await requireStaff({ allowViewer: true })
     const supabase = createAdminClient()
     
     // Mengambil data analitik 30 hari terakhir
