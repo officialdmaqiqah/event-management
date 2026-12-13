@@ -2,37 +2,26 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { tplPengajuanBerhasil, tplNotifikasiAdmin, tplNotifikasiApprover } from "@/app/actions/notification"
 import { sendWhatsAppNotification } from "@/lib/whatsapp"
+import { cekStatusPengajuanAction } from "@/app/actions/publicPengajuan"
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
     const nomor = searchParams.get("nomor")
-    
-    if (!nomor) {
-      return NextResponse.json({ error: "Parameter 'nomor' wajib diisi" }, { status: 400 })
+    const kontak = searchParams.get("kontak")
+
+    if (!nomor || !kontak) {
+      return NextResponse.json({ error: "Parameter 'nomor' dan 'kontak' (WA/Email pemohon) wajib diisi" }, { status: 400 })
     }
 
-    const supabase = createClient()
-    const { data: pengajuan, error: pError } = await supabase
-      .from("pengajuan_peminjaman")
-      .select("*")
-      .eq("nomor_pengajuan", nomor.toUpperCase().trim())
-      .maybeSingle()
-
-    if (pError) throw pError
-    if (!pengajuan) {
+    // Data pemohon hanya dikembalikan setelah nomor + WA/Email cocok
+    const res = await cekStatusPengajuanAction(nomor, kontak)
+    if ('error' in res) {
+      if (res.error === 'db') return NextResponse.json({ error: "Internal server error" }, { status: 500 })
       return NextResponse.json({ error: "Pengajuan tidak ditemukan" }, { status: 404 })
     }
 
-    const { data: timeline, error: tError } = await supabase
-      .from("pengajuan_timeline")
-      .select("*")
-      .eq("pengajuan_id", pengajuan.id)
-      .order("created_at", { ascending: false })
-
-    if (tError) throw tError
-
-    return NextResponse.json({ success: true, data: { pengajuan, timeline } })
+    return NextResponse.json({ success: true, data: { pengajuan: res.pengajuan, timeline: res.timeline } })
 
   } catch (err: any) {
     console.error(err)
@@ -49,7 +38,8 @@ export async function POST(req: Request) {
     const mulai = new Date(body.tanggal_mulai)
     const selesai = new Date(body.tanggal_selesai)
     
-    const { data: potentialOverlaps, error: overlapError } = await supabase
+    // Pakai admin client: tabel tidak bisa dibaca anon. Hanya kolom jadwal yang diambil.
+    const { data: potentialOverlaps, error: overlapError } = await createAdminClient()
       .from('pengajuan_peminjaman')
       .select('nomor_pengajuan, nama_event, status, tanggal_mulai, tanggal_selesai, is_multi_day_daily')
       .in('status', ['submitted', 'under_review', 'revision_requested', 'approved'])
