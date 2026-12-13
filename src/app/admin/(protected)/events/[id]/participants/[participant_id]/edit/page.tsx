@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import Link from "next/link"
 
-export default function EditParticipantPage({ params }: { params: { id: string, participant_id: string } }) {
+export default function EditParticipantPage({ params: paramsPromise }: { params: Promise<{ id: string, participant_id: string }> }) {
+  const params = use(paramsPromise)
   const router = useRouter()
   const supabase = createClient()
   const [loading, setLoading] = useState(false)

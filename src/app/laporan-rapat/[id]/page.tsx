@@ -1,13 +1,14 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import LaporanTab from "@/app/admin/(protected)/pengajuan/[id]/LaporanTab"
 import { ArrowLeft, Lock } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
-export default function LaporanRapatPublicDetailPage({ params }: { params: { id: string } }) {
+export default function LaporanRapatPublicDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = use(paramsPromise)
   const supabase = createClient()
   const { id } = params
   const [loading, setLoading] = useState(true)

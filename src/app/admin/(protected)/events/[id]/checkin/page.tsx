@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,7 +9,8 @@ import Link from "next/link"
 import { Scanner } from '@yudiel/react-qr-scanner'
 import { Camera, Search, UserCheck, CheckCircle2 } from "lucide-react"
 
-export default function CheckinPage({ params }: { params: { id: string } }) {
+export default function CheckinPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = use(paramsPromise)
   const supabase = createClient()
   const [event, setEvent] = useState<any>(null)
   const [searchQuery, setSearchQuery] = useState("")

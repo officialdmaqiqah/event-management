@@ -1,12 +1,14 @@
 "use client"
 
+import { use } from "react"
 import { useSearchParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { CheckCircle2, QrCode } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
-export default function RegistrationSuccessPage({ params }: { params: { slug: string } }) {
+export default function RegistrationSuccessPage({ params: paramsPromise }: { params: Promise<{ slug: string }> }) {
+  const params = use(paramsPromise)
   const searchParams = useSearchParams()
   const ticketCode = searchParams.get('ticket')
 

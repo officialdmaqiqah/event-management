@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -93,7 +93,8 @@ const generateUniqueSlug = (title: string) => {
   return `${baseSlug}-${randomSuffix}`
 }
 
-export default function AdminPengajuanDetailPage({ params }: { params: { id: string } }) {
+export default function AdminPengajuanDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = use(paramsPromise)
   const { id } = params
   const supabase = createClient()
   const router = useRouter()

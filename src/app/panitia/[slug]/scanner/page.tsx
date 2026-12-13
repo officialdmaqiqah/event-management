@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,7 +14,8 @@ function maskWhatsapp(wa: string) {
   return wa
 }
 
-export default function GuestScannerPage({ params }: { params: { slug: string } }) {
+export default function GuestScannerPage({ params: paramsPromise }: { params: Promise<{ slug: string }> }) {
+  const params = use(paramsPromise)
   const supabase = createClient()
   const [event, setEvent] = useState<any>(null)
   const [searchQuery, setSearchQuery] = useState("")

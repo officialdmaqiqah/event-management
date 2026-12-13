@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { notFound } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -23,7 +23,8 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return Math.floor(R * c);
 }
 
-export default function TicketPage({ params }: { params: { slug: string, ticket_code: string } }) {
+export default function TicketPage({ params: paramsPromise }: { params: Promise<{ slug: string, ticket_code: string }> }) {
+  const params = use(paramsPromise)
   const supabase = createClient()
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
