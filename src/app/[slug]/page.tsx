@@ -241,7 +241,8 @@ export default function RegistrationPage({ params }: { params: { slug: string } 
           nama: formattedName,
           event_id: event.id,
           event_title: event.title,
-          link_tiket: ticketUrl
+          link_tiket: ticketUrl,
+          ticket_code: ticketCode
         })
       }).catch(err => console.error("Failed to send WA:", err))
 

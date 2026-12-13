@@ -1,9 +1,15 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
-import { sendWhatsAppNotification } from '@/app/actions/notification'
+import { sendWhatsAppNotification } from '@/lib/whatsapp'
+import { isCronAuthorized, requireStaff } from '@/lib/auth-guard'
 
 export async function GET(req: Request) {
   try {
+    if (!isCronAuthorized(req)) {
+      try { await requireStaff() } catch {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+    }
     const { searchParams } = new URL(req.url)
     const force = searchParams.get('force') === 'true'
     const targetPhone = searchParams.get('phone')

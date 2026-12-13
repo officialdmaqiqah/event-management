@@ -1,6 +1,7 @@
 'use server'
 
 import { createAdminClient, createClient } from '@/lib/supabase/server'
+import { requireStaff } from '@/lib/auth-guard'
 
 async function assertNotViewer() {
   const supabase = createClient()
@@ -32,6 +33,7 @@ async function verifyEventAndGetRequestId(eventId: string) {
 // 1. Fetch meeting minutes & action items
 export async function fetchMeetingMinutesAction(eventId: string) {
   try {
+    await requireStaff({ allowViewer: true })
     const requestId = await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -65,7 +67,7 @@ export async function fetchMeetingMinutesAction(eventId: string) {
 // 2. Save meeting minutes (Insert/Update)
 export async function saveMeetingMinutesAction(eventId: string, form: any, isFinal: boolean) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     const requestId = await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -125,7 +127,7 @@ export async function saveMeetingMinutesAction(eventId: string, form: any, isFin
 // 3. Update public publication toggle
 export async function togglePublishAction(eventId: string, minutesId: string, isPublished: boolean) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -152,7 +154,7 @@ export async function togglePublishAction(eventId: string, minutesId: string, is
 // 4. Save/Add action item
 export async function addActionItemAction(eventId: string, minutesId: string, newAi: any) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -180,7 +182,7 @@ export async function addActionItemAction(eventId: string, minutesId: string, ne
 // 5. Delete action item
 export async function deleteActionItemAction(eventId: string, itemId: string) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -200,6 +202,7 @@ export async function deleteActionItemAction(eventId: string, itemId: string) {
 // 6. Fetch documentation photos
 export async function fetchPhotosAction(eventId: string) {
   try {
+    await requireStaff({ allowViewer: true })
     const requestId = await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -242,7 +245,7 @@ export async function uploadMeetingPhotoAction(formData: FormData) {
     if (!meetingMinutesId) throw new Error('ID Notulen tidak ditemukan.')
     if (!pengajuanId) throw new Error('ID Pengajuan tidak ditemukan.')
 
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -288,7 +291,7 @@ export async function uploadMeetingPhotoAction(formData: FormData) {
 // 8. Update photo caption
 export async function updatePhotoCaptionAction(eventId: string, photoId: string, caption: string) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -308,7 +311,7 @@ export async function updatePhotoCaptionAction(eventId: string, photoId: string,
 // 9. Update photo visibility
 export async function updatePhotoVisibilityAction(eventId: string, photoId: string, visibility: string) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -328,7 +331,7 @@ export async function updatePhotoVisibilityAction(eventId: string, photoId: stri
 // 10. Delete photo from DB and Storage
 export async function deletePhotoAction(eventId: string, photoId: string) {
   try {
-    await assertNotViewer()
+    await requireStaff()
     await verifyEventAndGetRequestId(eventId)
     const supabaseAdmin = createAdminClient()
 
@@ -417,6 +420,7 @@ export async function checkInParticipantAction(eventId: string, participantId: s
         check_in_method: 'manual'
       })
       .eq('id', participantId)
+      .eq('event_id', eventId)
       .select()
       .single()
 

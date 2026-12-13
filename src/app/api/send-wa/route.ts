@@ -1,13 +1,13 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requireStaff, isCronAuthorized } from '@/lib/auth-guard'
 
 export async function POST(req: Request) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  const supabase = createClient(supabaseUrl, supabaseKey)
+  const supabase = createAdminClient()
 
   try {
-    const { 
+    const body = await req.json()
+    let { 
       number, 
       nama, 
       event_id, 
@@ -24,7 +24,38 @@ export async function POST(req: Request) {
       link_notulen,
       count,
       event_list
-    } = await req.json()
+    } = body
+
+    // Akses penuh hanya untuk cron (CRON_SECRET) atau staff yang login.
+    // Publik (halaman pendaftaran) hanya boleh memicu WA konfirmasi tiket,
+    // dan semua isi pesan diambil dari DB, bukan dari request.
+    let trusted = isCronAuthorized(req)
+    if (!trusted) {
+      try { await requireStaff(); trusted = true } catch { /* publik */ }
+    }
+    if (!trusted) {
+      if ((template_type && template_type !== 'registration') || !event_id || !body.ticket_code) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+      const { data: participant } = await supabase
+        .from('participants')
+        .select('full_name, whatsapp, ticket_code, events!inner(id, title, registration_slug)')
+        .eq('event_id', event_id)
+        .eq('ticket_code', String(body.ticket_code))
+        .gte('created_at', tenMinutesAgo)
+        .maybeSingle()
+      if (!participant) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+      const ev: any = Array.isArray(participant.events) ? participant.events[0] : participant.events
+      number = participant.whatsapp
+      nama = participant.full_name
+      event_title = ev.title
+      link_tiket = `${new URL(req.url).origin}/${ev.registration_slug}/ticket/${participant.ticket_code}`
+      footer = undefined
+      template_type = 'registration'
+    }
 
     if (!number) {
       return NextResponse.json({ error: 'Missing phone number' }, { status: 400 })

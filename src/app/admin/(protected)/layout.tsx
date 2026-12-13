@@ -27,7 +27,7 @@ export default async function AdminLayout({
 
   const isAdmin = profile?.system_role === 'super_admin' || profile?.system_role === 'admin_makt' || user.email === 'officialsiyoyok@gmail.com' || user.email === 'yahya@example.com'
 
-  if (!isAdmin && profile && !profile.is_approved) {
+  if (!isAdmin && !profile?.is_approved) {
     redirect("/admin/pending")
   }
 

@@ -1,7 +1,15 @@
 'use server'
 
 import { createAdminClient } from "@/lib/supabase/server"
-import { sendWhatsAppNotification, tplNotifikasiApprover, tplNotifikasiAdmin } from "./notification"
+import { tplNotifikasiApprover, tplNotifikasiAdmin } from "./notification"
+import { sendWhatsAppNotification } from "@/lib/whatsapp"
+import { requireStaff } from "@/lib/auth-guard"
+
+// Kolom yang boleh diubah pemohon saat revisi (selain ini diabaikan)
+const REVISI_FIELDS = [
+  "nama_event", "jenis_event", "tanggal_mulai", "tanggal_selesai", "nama_ustadz",
+  "judul_kajian", "url_proposal", "url_surat_peminjaman", "url_flyer",
+]
 
 export async function submitRevisiAction(data: {
   nomor_pengajuan: string;
@@ -66,8 +74,11 @@ export async function submitRevisiAction(data: {
     }
 
     // 4. Update pengajuan_peminjaman
+    const safeUpdates = Object.fromEntries(
+      Object.entries(updates || {}).filter(([k]) => REVISI_FIELDS.includes(k))
+    )
     const updatePayload = {
-      ...updates,
+      ...safeUpdates,
       status: 'under_review',
       current_approval_level: firstLevel
     }
@@ -185,6 +196,7 @@ export async function submitRevisiAction(data: {
 
 export async function syncAdminEventToCalendar(pengajuanId: string, payload: any) {
   try {
+    await requireStaff()
     const supabaseAdmin = createAdminClient()
     const { error } = await supabaseAdmin.from("events").update(payload).eq("event_request_id", pengajuanId)
     if (error) {

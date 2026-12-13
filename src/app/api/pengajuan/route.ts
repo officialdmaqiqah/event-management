@@ -1,6 +1,7 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
-import { sendWhatsAppNotification, tplPengajuanBerhasil, tplNotifikasiAdmin, tplNotifikasiApprover } from "@/app/actions/notification"
+import { tplPengajuanBerhasil, tplNotifikasiAdmin, tplNotifikasiApprover } from "@/app/actions/notification"
+import { sendWhatsAppNotification } from "@/lib/whatsapp"
 
 export async function GET(req: Request) {
   try {
