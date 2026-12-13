@@ -22,7 +22,7 @@ export default function LaporanRapatPublicPage() {
     setLoading(true)
     const { data, error } = await supabase
       .from("meeting_minutes")
-      .select("*, pengajuan_peminjaman(nama_event, area_fasilitas)")
+      .select("*")
       .eq("privacy_level", "public")
       .eq("is_published", true)
       .order("meeting_date", { ascending: false })

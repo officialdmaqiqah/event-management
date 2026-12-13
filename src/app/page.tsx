@@ -1,23 +1,16 @@
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/server"
+import { getUpcomingPublicAgenda } from "@/app/actions/publicPengajuan"
 import { HomeAgendaSection } from "@/components/HomeAgendaSection"
 import { PrayerTopBar } from "@/components/PrayerTopBar"
 
+// Agenda harus selalu terbaru (dulu otomatis dinamis karena membaca cookies)
+export const dynamic = "force-dynamic"
+
 export default async function Home() {
-  const supabase = createClient()
-  
-  // Ambil data agenda / event dari Supabase
+  // Ambil data agenda / event (server-side, hanya kolom publik)
   let upcomingEvents: any[] = []
   try {
-    const { data } = await supabase
-      .from("pengajuan_peminjaman")
-      .select("*")
-      .in("status", ["approved"])
-      .in("privacy_event", ["detail_publik", "umum_saja", "publik_terbatas"])
-      .gte("tanggal_mulai", new Date().toISOString())
-      .order("tanggal_mulai", { ascending: true })
-      .limit(6)
-    if (data) upcomingEvents = data
+    upcomingEvents = await getUpcomingPublicAgenda(6)
   } catch (err) {
     console.error("Gagal load upcoming events:", err)
   }

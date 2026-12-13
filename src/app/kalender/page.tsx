@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { Metadata } from "next"
 import CalendarClient from "./CalendarClient"
+import { getPengajuanShareMeta } from "@/app/actions/publicPengajuan"
 
 export async function generateMetadata({ 
   searchParams: searchParamsPromise
@@ -44,11 +45,7 @@ export async function generateMetadata({
     updatedAt = pubEvent.updated_at || ""
   } else {
     // 2. Cek di tabel pengajuan_peminjaman
-    const { data: pengajuan } = (await supabase
-      .from('pengajuan_peminjaman')
-      .select('nama_event, deskripsi_kegiatan, url_flyer, updated_at')
-      .eq('id', eventId)
-      .maybeSingle()) as any
+    const pengajuan = await getPengajuanShareMeta(eventId)
 
     if (pengajuan) {
       titleText = `${pengajuan.nama_event} - Masjid Agung Kubah Timah`

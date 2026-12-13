@@ -11,6 +11,7 @@ import { id as localeID } from "date-fns/locale"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { trackAnalyticsEvent } from "@/app/actions/analytics"
+import { getPublicCalendarPengajuan } from "@/app/actions/publicPengajuan"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { CustomDialog, DialogType } from "@/components/ui/custom-dialog"
 import { 
@@ -308,16 +309,8 @@ export default function CalendarClient() {
   const fetchEvents = async () => {
     setLoading(true)
     try {
-      const { data: pengajuanData, error: pengajuanError } = await supabase
-        .from("pengajuan_peminjaman")
-        .select(`
-          id, nama_event, jenis_event, tanggal_mulai, tanggal_selesai, 
-          area_fasilitas, privacy_event, nama_pemohon, nama_lembaga, deskripsi_kegiatan, nama_ustadz, judul_kajian, status, url_flyer, updated_at
-        `)
-        .in("status", ["approved", "submitted", "under_review", "revision_requested"])
-        .neq("privacy_event", "rahasia")
-      
-      if (pengajuanError) throw pengajuanError
+      // pengajuan_peminjaman tidak bisa dibaca anon; ambil kolom publik lewat server action
+      const pengajuanData = await getPublicCalendarPengajuan()
 
       const { data: publicEventsData, error: publicEventsError } = await supabase
         .from("events")

@@ -2,6 +2,7 @@
 
 import { use, useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { getRapatForAbsen } from "@/app/actions/publicPengajuan"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -45,13 +46,9 @@ export default function AbsenRapatPage({ params: paramsPromise }: { params: Prom
 
   useEffect(() => {
     const fetchEvent = async () => {
-      const { data, error } = await supabase
-        .from("pengajuan_peminjaman")
-        .select("*")
-        .eq("id", id)
-        .single()
-      
-      if (error || !data) {
+      const data = await getRapatForAbsen(id).catch(() => null)
+
+      if (!data) {
         setErrorMsg("Rapat atau Kegiatan tidak ditemukan.")
       } else {
         setPengajuan(data)

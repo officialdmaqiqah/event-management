@@ -1,7 +1,7 @@
 "use client"
 
 import { use, useState, useEffect } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { getPublicLaporanPengajuan } from "@/app/actions/publicPengajuan"
 import LaporanTab from "@/app/admin/(protected)/pengajuan/[id]/LaporanTab"
 import { ArrowLeft, Lock } from "lucide-react"
 import Link from "next/link"
@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button"
 
 export default function LaporanRapatPublicDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise)
-  const supabase = createClient()
   const { id } = params
   const [loading, setLoading] = useState(true)
   const [valid, setValid] = useState(false)
@@ -22,24 +21,16 @@ export default function LaporanRapatPublicDetailPage({ params: paramsPromise }: 
   const checkValidity = async () => {
     setLoading(true)
     
-    // Check if meeting minutes exists and is public + published
-    const { data: mnData } = await supabase
-      .from("meeting_minutes")
-      .select("id, status, privacy_level, is_published")
-      .eq("pengajuan_id", id)
-      .single()
-
-    if (mnData && mnData.privacy_level === 'public' && mnData.is_published && mnData.status === 'finalized') {
-      const { data: pData } = await supabase
-        .from("pengajuan_peminjaman")
-        .select("*")
-        .eq("id", id)
-        .single()
-      
+    // Server mengecek notulen publik + dipublikasikan + final, lalu
+    // mengembalikan kolom pengajuan yang aman saja
+    try {
+      const pData = await getPublicLaporanPengajuan(id)
       if (pData) {
         setPengajuanData(pData)
         setValid(true)
       }
+    } catch (err) {
+      console.error(err)
     }
     setLoading(false)
   }

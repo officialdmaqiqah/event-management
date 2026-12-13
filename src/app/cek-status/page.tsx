@@ -2,7 +2,6 @@
 
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import Link from "next/link"
 import { Calendar, Search, ArrowLeft, Clock, MapPin, AlertCircle, FileText, CheckCircle, HelpCircle, XCircle, UploadCloud, Edit3, Home, CalendarPlus } from "lucide-react"
 import { submitRevisiAction } from "@/app/actions/pengajuan"
+import { cekStatusPengajuanAction } from "@/app/actions/publicPengajuan"
 import { uploadFileAction } from "@/app/actions/upload"
 import { CustomDialog, DialogType } from "@/components/ui/custom-dialog"
 import { PrayerTopBar } from "@/components/PrayerTopBar"
@@ -83,7 +83,6 @@ function formatDate(dateStr: string) {
 }
 
 function CekStatusContent() {
-  const supabase = createClient()
   const searchParams = useSearchParams()
   const router = useRouter()
   
@@ -138,14 +137,7 @@ function CekStatusContent() {
     // Bersihkan # dan spasi dari nomor pengajuan
     const cleanNum = searchNum.replace(/^#\s*/, '').trim().toUpperCase()
     
-    // Format WA agar sama dengan format di database (628...)
-    let cleanKontak = searchKontak.trim()
-    let formattedWA = cleanKontak.replace(/\D/g, '')
-    if (formattedWA.startsWith('0')) {
-      formattedWA = '62' + formattedWA.substring(1)
-    } else if (formattedWA.startsWith('8')) {
-      formattedWA = '62' + formattedWA
-    }
+    const cleanKontak = searchKontak.trim()
 
     if (!cleanNum || !cleanKontak) {
       setErrorMsg("Mohon isi nomor pengajuan dan nomor WA / Email Anda.")
@@ -163,29 +155,18 @@ function CekStatusContent() {
     router.replace(`/cek-status?nomor=${cleanNum}`)
 
     try {
-      const { data: pData, error: pError } = await supabase
-        .from("pengajuan_peminjaman")
-        .select("*")
-        .eq("nomor_pengajuan", cleanNum)
-        .maybeSingle()
+      // Lookup + verifikasi WA/Email dilakukan di server; data hanya dikirim kalau cocok
+      const res = await cekStatusPengajuanAction(cleanNum, cleanKontak)
 
-      if (pError) throw pError
-
-      if (!pData) {
-        setErrorMsg("Pengajuan dengan nomor tersebut tidak ditemukan.")
+      if ('error' in res) {
+        setErrorMsg(res.error === 'db'
+          ? "Terjadi kesalahan koneksi database. Silakan coba beberapa saat lagi."
+          : "Data pengajuan tidak ditemukan. Pastikan Nomor Pengajuan dan WA/Email sudah benar.")
         setLoading(false)
         return
       }
 
-      // Verifikasi WA / Email
-      const waMatch = pData.whatsapp === formattedWA || pData.whatsapp === cleanKontak
-      const emailMatch = pData.email && pData.email.toLowerCase() === cleanKontak.toLowerCase()
-      
-      if (!waMatch && !emailMatch) {
-        setErrorMsg("Data pengajuan tidak ditemukan. Pastikan Nomor Pengajuan dan WA/Email sudah benar.")
-        setLoading(false)
-        return
-      }
+      const pData = res.pengajuan
 
       setPengajuan(pData as Pengajuan)
       
@@ -214,15 +195,7 @@ function CekStatusContent() {
         catatan_revisi: ''
       })
 
-      // Fetch Timeline
-      const { data: tData, error: tError } = await supabase
-        .from("pengajuan_timeline")
-        .select("*")
-        .eq("pengajuan_id", pData.id)
-        .order("created_at", { ascending: false })
-
-      if (tError) throw tError
-      setTimeline(tData || [])
+      setTimeline(res.timeline)
     } catch (err: any) {
       console.error(err)
       setErrorMsg("Terjadi kesalahan koneksi database. Silakan coba beberapa saat lagi.")
