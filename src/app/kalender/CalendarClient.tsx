@@ -669,9 +669,9 @@ export default function CalendarClient() {
 
       {selectedEvent && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <Card className="max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 rounded-2xl bg-surface-container-lowest">
-            <div className={`h-1.5 ${selectedEvent.privacy_event === 'umum_saja' ? 'bg-slate-400' : selectedEvent.privacy_event === 'publik_terbatas' ? 'bg-rose-500' : 'bg-gradient-to-r from-primary via-secondary to-secondary-fixed'}`} />
-            <CardHeader className="pb-3 border-b border-slate-100 bg-surface-container-low/40">
+          <Card className="max-w-md w-full max-h-full flex flex-col shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-200 rounded-2xl bg-surface-container-lowest">
+            <div className={`h-1.5 shrink-0 ${selectedEvent.privacy_event === 'umum_saja' ? 'bg-slate-400' : selectedEvent.privacy_event === 'publik_terbatas' ? 'bg-rose-500' : 'bg-gradient-to-r from-primary via-secondary to-secondary-fixed'}`} />
+            <CardHeader className="shrink-0 pb-3 border-b border-slate-100 bg-surface-container-low/40">
               <div className="flex justify-between items-start">
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap gap-2">
@@ -704,7 +704,7 @@ export default function CalendarClient() {
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="pt-4 space-y-4 text-sm">
+            <CardContent className="pt-4 space-y-4 text-sm min-h-0 overflow-y-auto overscroll-contain">
               <div className="grid grid-cols-1 gap-3">
                 <div className="flex gap-3">
                   <Clock className="h-4.5 w-4.5 text-slate-400 shrink-0 mt-0.5" />
