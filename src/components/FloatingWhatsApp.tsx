@@ -16,7 +16,7 @@ export default function FloatingWhatsApp() {
       href="https://wa.me/6282175426357?text=Assalamualaikum%2C%20Mau%20Tanya%20Tata%20Cara%20Menggunakan%20Fasilitas%20Masjid%20Agung%20Kubah%20Timah"
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-center gap-1 sm:gap-1.5 group"
+      className="fixed bottom-5 right-4 sm:bottom-6 sm:right-6 z-40 flex flex-col items-center gap-1 sm:gap-1.5 group"
       aria-label="Konsultasi via WhatsApp"
     >
       {/* Label Konsultasi */}
